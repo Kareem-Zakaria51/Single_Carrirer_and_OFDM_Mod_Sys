@@ -81,6 +81,6 @@ function psd_bfsk()
     xlim([-4 8]);
     ylim([-60 5]);
 
-
+saveas(gcf, fullfile(resultsDir,'PSD_BFSK.png'));
 
 end

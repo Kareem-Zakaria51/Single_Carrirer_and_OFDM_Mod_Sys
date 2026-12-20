@@ -4,8 +4,11 @@ function [rx, H] = freq_selec_channel(tx, cpLen)
 % frequency domain.
 %   [rx, H] = freq_selec_channel(tx, cpLen)
 %   H(k,s) = (randn + 1j*randn)/sqrt(2) for subcarrier k of OFDM symbol s.
-%   Steps per OFDM symbol: strip CP -> FFT -> multiply by H -> IFFT -> re-add CP
-%   (equivalent to a circular convolution, i.e. a channel shorter than the CP).
+%   Steps per OFDM symbol: strip CP -> FFT -> multiply by H -> IFFT -> re-add CP.
+%   This is the simplified frequency-domain subcarrier-fading model explicitly
+%   requested by the project. It does not construct a time-domain multipath
+%   impulse response or model inter-symbol interference; the CP is retained as
+%   part of the OFDM waveform but is not what creates the per-subcarrier fading..
 %   rx : faded signal (no noise; add awgn_noise() afterwards)
 %   H  : 256 x nSym frequency response (needed by ofdm_demod)
     N      = 256;

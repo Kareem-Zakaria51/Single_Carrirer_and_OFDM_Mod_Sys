@@ -6,11 +6,11 @@
 %   4) Frequency-selective fading,  rate-1/5 repetition code
 %
 % Chain (coded cases):
-%   data bits -> rep_encoder (each bit x5) -> zero-pad to 1024 bits/OFDM symbol
-%   -> interleaver (32x32) -> ofdm_mod (16-QAM, 256-pt IFFT, CP) -> channel
-%   -> + AWGN -> ofdm_demod (CP removal, FFT, ZF equalisation, demapper)
-%   -> deinterleaver -> drop padding -> rep_decoder (majority vote) -> BER
-%
+%   information bits -> ofdm_rep_encoder (copies spread across 5 OFDM symbols)
+%   -> 4 zero pad bits per OFDM symbol -> interleaver (32x32)
+%   -> 16-QAM mapper -> 256-pt IFFT + CP -> channel + AWGN
+%   -> CP removal -> FFT -> ZF equalisation -> hard demapper
+%   -> deinterleaver -> ofdm_rep_decoder (majority vote across 5 symbols) -> BER
 % Bit bookkeeping (one OFDM symbol = 256 subcarriers x 4 bits = 1024 bits):
 %   no coding : 1024 data bits per OFDM symbol
 %   coded     : floor(1024/5) = 204 data bits -> 1020 coded bits -> +4 zero pad
@@ -84,6 +84,7 @@ assert(calculate_ber(tst, ofdm_demod(txt, '16QAM', cpLen, 1)) == 0, ...
 xs = mapper_16qam(tst);
 fprintf('Mean symbol energy Es = %.4f (expected 4), Eb = %.4f (expected 1)\n', ...
         mean(abs(xs).^2), mean(abs(xs).^2) / 4);
+<<<<<<< HEAD
 dtst = generate_bits(dataPerSym * 4);
 ctst = reshape(rep_encoder(dtst), R*dataPerSym, []);
 ctst = [ctst; zeros(padPerSym, size(ctst, 2))];
@@ -91,6 +92,17 @@ itst = interleaver(ctst(:).', '16QAM');
 dtst_hat = reshape(deinterleaver(itst, '16QAM'), bpsOFDM, []);
 dtst_hat = rep_decoder(dtst_hat(1:R*dataPerSym, :));
 assert(isequal(dtst_hat, dtst), 'Coding/interleaving round trip failed');
+=======
+nTestSym = 5;
+
+dtst = generate_bits(dataPerSym*nTestSym);
+ctst = ofdm_rep_encoder(dtst, '16QAM', nTestSym);
+itst = interleaver(ctst, '16QAM');
+dtst_hat = deinterleaver(itst, '16QAM');
+dtst_hat = ofdm_rep_decoder(dtst_hat, '16QAM', nTestSym);
+assert(isequal(dtst, dtst_hat), ...
+       'Five-symbol repetition coding round-trip failed.');
+>>>>>>> origin/main
 fprintf('Round-trip checks passed.\n\n');
 
 %% Monte-Carlo simulation
@@ -99,15 +111,27 @@ for c = 1:numel(caseName)
     coded = caseCoded(c);
     for i = 1:numel(EbN0_dB)
         snr = EbN0_dB(i);
+<<<<<<< HEAD
         if coded, snr = snr - 10*log10(R); end      % Eb per information bit
+=======
+        if coded
+            codeRate = dataPerSym / bpsOFDM;
+            snr = snr + 10*log10(codeRate);
+        end
+>>>>>>> origin/main
         nErr = 0; nBits = 0; nSymErr = 0; nSym = 0;
         while (nErr < minErrors || nSymErr < minSymErr) && nSym < maxSym
             % ---- transmitter ----
             if coded
                 bits = generate_bits(dataPerSym * nSymBlock);
+<<<<<<< HEAD
                 enc  = reshape(rep_encoder(bits), R*dataPerSym, nSymBlock);
                 enc  = [enc; zeros(padPerSym, nSymBlock)];   % 1020 -> 1024 per symbol
                 txb  = interleaver(enc(:).', '16QAM');
+=======
+                txb = ofdm_rep_encoder(bits, '16QAM', nSymBlock);
+                txb = interleaver(txb, '16QAM');
+>>>>>>> origin/main
             else
                 bits = generate_bits(bpsOFDM * nSymBlock);
                 txb  = bits;
@@ -125,8 +149,14 @@ for c = 1:numel(caseName)
             % ---- receiver ----
             rxb = ofdm_demod(rx, '16QAM', cpLen, H);
             if coded
+<<<<<<< HEAD
                 dec = reshape(deinterleaver(rxb, '16QAM'), bpsOFDM, nSymBlock);
                 bits_hat = rep_decoder(dec(1:R*dataPerSym, :));   % drop pad, majority vote
+=======
+                rxb = deinterleaver(rxb, '16QAM');
+
+                bits_hat = ofdm_rep_decoder(rxb, '16QAM', nSymBlock);
+>>>>>>> origin/main
             else
                 bits_hat = rxb;
             end
@@ -145,8 +175,16 @@ end
 ber(ber == 0) = NaN;          % no errors observed -> skip on the log axis
 
 %% Theory (uncoded cases)
+<<<<<<< HEAD
 % Both fading channels give each bit an independent Rayleigh gain with ZF
 % equalisation, so the uncoded curves must match the Rayleigh 16-QAM BER:
+=======
+% This expression is used only for the two uncoded cases. The coded cases
+% use hard-decision majority decoding across five independently faded OFDM
+% symbols; do not compare them against the uncoded theoretical expression.
+% Both channel implementations have unit-average-power Rayleigh coefficients,
+% so the uncoded average BER is the same for flat and selective fading:
+>>>>>>> origin/main
 %   Pb = 3/4 rq(0.4) + 1/2 rq(3.6) - 1/4 rq(10),  rq(m) = 0.5(1 - sqrt(m g/(1+m g)))
 rq    = @(m, g) 0.5 * (1 - sqrt(m*g ./ (1 + m*g)));
 ray16 = @(g) 0.75*rq(0.4, g) + 0.5*rq(3.6, g) - 0.25*rq(10, g);
@@ -195,6 +233,7 @@ for c = 1:numel(caseName)
     fprintf('%-28s', caseName{c}); fprintf('  %8.1f', need(c, :)); fprintf('\n');
 end
 
+<<<<<<< HEAD
 %% Comments (results of the run saved in ../results/BER_16QAM_OFDM.png)
 % Eb/N0 [dB] needed (per information bit):
 %                              BER=1e-2   1e-3    1e-4
@@ -225,3 +264,5 @@ end
 %   5 bits and hard majority voting recovers only part of that loss.
 % Note: for frequency-selective + coding the BER falls below 1e-6 above ~27 dB;
 %   points with no errors in 2e7 bits are not drawn.
+=======
+>>>>>>> origin/main

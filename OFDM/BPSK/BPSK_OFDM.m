@@ -66,7 +66,8 @@ names = {'Flat, no coding', 'Flat, repetition 1/5', ...
 %% Sanity checks
 % (a) noise-free, no fading: both chains must give BER = 0
 for c = [false true]
-    [ib, ~] = ofdm_chain(c, 4, N, cpLen, nInfoCoded, modType, 'flat', 300, true);
+[ib, ~] = ofdm_chain(c, 5, N, cpLen, ...
+ nInfoCoded, modType, 'flat', 300, true);
     assert(all(ib.tx == ib.rx), 'Noise-free round trip failed (coded = %d)', c);
 end
 % (b) interleaver / deinterleaver are inverse
@@ -96,19 +97,21 @@ for c = 1:numel(cases)
 end
 
 %% Theory (hard decisions, ZF, perfect CSI)
-g    = 10.^(EbN0_dB/10);
-R    = nInfoCoded / N;                                 % effective code rate (51/256, about 1/5)
-rayB = @(gg) 0.5 * (1 - sqrt(gg ./ (1 + gg)));         % BPSK over Rayleigh
-maj  = @(p) 10*p.^3.*(1-p).^2 + 5*p.^4.*(1-p) + p.^5;  % majority of 5: >= 3 errors
-th_unc  = rayB(g);                                     % flat and freq-sel: same average BER
-th_sel_c = maj(rayB(g*R));                             % 5 copies fade independently
-t_ax = [0 logspace(-8, log10(60), 40000)];              % |h|^2 ~ Exp(1); log grid resolves deep fades
-th_flat_c = zeros(size(g));
-for i = 1:numel(g)
-    pc = 0.5*erfc(sqrt(g(i)*R*t_ax));                  % Q(sqrt(2 Ec/N0 |h|^2))
-    th_flat_c(i) = trapz(t_ax, maj(pc) .* exp(-t_ax)); % 5 copies share the SAME h
-end
-theory = [th_unc; th_flat_c; th_unc; th_sel_c];
+g = 10.^(EbN0_dB/10);
+R = nInfoCoded/N;
+
+rayB = @(gg) 0.5*(1-sqrt(gg./(1+gg)));
+
+maj = @(p) 10*p.^3.*(1-p).^2 + ...
+           5*p.^4.*(1-p) + p.^5;
+
+th_unc = rayB(g);
+th_coded = maj(rayB(g*R));
+
+theory = [th_unc;
+          th_coded;
+          th_unc;
+          th_coded];
 
 %% Plot
 col = {[0 0.45 0.74], [0.85 0.33 0.1], [0.47 0.67 0.19], [0.49 0.18 0.56]};
@@ -154,9 +157,7 @@ function [r, info] = ofdm_chain(coded, nSym, N, cpLen, nInfoCoded, modType, chan
     if coded
         nInfo = nInfoCoded * nSym;
         info_bits = generate_bits(nInfo);
-        enc = reshape(rep_encoder(info_bits), 5*nInfoCoded, nSym);   % 255 x nSym
-        enc = [enc; zeros(N - 5*nInfoCoded, nSym)];                  % 1 zero -> 256 x nSym
-        coded_bits = enc(:).';
+        coded_bits = ofdm_rep_encoder(info_bits, 'BPSK', nSym);
         EbN0_ch = EbN0_dB + 10*log10(nInfoCoded / N);                % Ec/N0 = Eb/N0 * R
     else
         info_bits  = generate_bits(N * nSym);
@@ -179,8 +180,7 @@ function [r, info] = ofdm_chain(coded, nSym, N, cpLen, nInfoCoded, modType, chan
 
     bits_hat = deinterleaver(ofdm_demod(rx, modType, cpLen, H), modType);
     if coded
-        B = reshape(bits_hat, N, nSym);
-        dec = rep_decoder(reshape(B(1:5*nInfoCoded, :), 1, []));     % drop the padding zero
+        dec = ofdm_rep_decoder(bits_hat, 'BPSK', nSym);
     else
         dec = bits_hat;
     end

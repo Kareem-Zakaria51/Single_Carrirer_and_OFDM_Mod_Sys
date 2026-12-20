@@ -36,8 +36,6 @@ The project is divided into four main parts:
 
 ## 2. Project Team
 
-## 2. Project Team
-
 | No. | Team Member | GitHub |
 |:---:|---|---|
 | 1 | Kareem Zakaria | [@Kareem-Zakaria51](https://github.com/Kareem-Zakaria51) |
